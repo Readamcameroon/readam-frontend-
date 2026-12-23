@@ -22,7 +22,7 @@ export default function HlsVideo({ src, className, ...rest }: HlsVideoProps) {
   // reused one with hls.js still attached to the previous stream.
   return (
     <div className="relative">
-      <video ref={videoRef} key={src} className={className} {...rest} />
+      <video ref={videoRef} key={src} playsInline className={className} {...rest} />
       {failed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl bg-gray-950/95 px-6 text-center text-white/80">
           <AlertTriangle className="size-7 text-orange-400" />

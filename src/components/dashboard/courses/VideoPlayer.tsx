@@ -153,6 +153,9 @@ export default function VideoPlayer({
         key={src}
         poster={poster}
         controls
+        // Without this, iPhone Safari takes the video fullscreen as soon as it
+        // plays. Fullscreen is still one tap away on the native controls.
+        playsInline
         // Required for cross-origin <track> files to load at all.
         crossOrigin="anonymous"
         className="aspect-video w-full bg-black"
