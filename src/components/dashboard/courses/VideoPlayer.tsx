@@ -146,7 +146,10 @@ export default function VideoPlayer({
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl bg-gray-950 shadow-lg">
+      {/* On phones and tablets the player pins to the top while the lesson title,
+          description and up-next list scroll underneath it, as on YouTube. From
+          lg up the outline sits beside it, so it stays in normal flow. */}
+      <div className="sticky top-0 z-30 -mx-4 overflow-hidden rounded-none bg-gray-950 shadow-lg sm:mx-0 sm:rounded-2xl lg:static">
       <div className="relative">
       <video
         ref={videoRef}
