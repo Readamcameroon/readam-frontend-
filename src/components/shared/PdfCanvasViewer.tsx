@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { getStoredUser } from "@/lib/auth";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFWorker, RenderTask } from "pdfjs-dist";
 
 interface PdfCanvasViewerProps {
@@ -56,6 +57,14 @@ export default function PdfCanvasViewer({ fileUrl, className }: PdfCanvasViewerP
   const [width, setWidth] = useState(0);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Stamped onto every page so a leaked copy or screenshot points back to the
+  // account it came from. Read in an effect: localStorage is browser-only.
+  const [watermark, setWatermark] = useState("readamcm.com");
+
+  useEffect(() => {
+    const user = getStoredUser();
+    if (user) setWatermark([user.full_name, user.email].filter(Boolean).join(" · "));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -129,7 +138,7 @@ export default function PdfCanvasViewer({ fileUrl, className }: PdfCanvasViewerP
       ) : (
         <div className="mx-auto flex flex-col gap-3 py-3">
           {Array.from({ length: doc.numPages }, (_, i) => (
-            <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} width={width} />
+            <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} width={width} watermark={watermark} />
           ))}
         </div>
       )}
@@ -137,14 +146,44 @@ export default function PdfCanvasViewer({ fileUrl, className }: PdfCanvasViewerP
   );
 }
 
+/**
+ * Tiles faint diagonal text over the page. It is drawn into the canvas pixels
+ * rather than laid over as an element, so it cannot be hidden from devtools
+ * and is present in any screenshot.
+ */
+function stampWatermark(canvas: HTMLCanvasElement, text: string) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx || !text) return;
+  const size = Math.max(14, Math.round(canvas.width / 28));
+  ctx.save();
+  ctx.font = `600 ${size}px sans-serif`;
+  ctx.fillStyle = "rgba(37, 99, 235, 0.16)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate(-Math.PI / 6);
+  const stepY = size * 5;
+  const stepX = ctx.measureText(text).width + size * 3;
+  const reach = Math.hypot(canvas.width, canvas.height);
+  for (let row = 0, y = -reach; y < reach; row++, y += stepY) {
+    // Alternate rows are offset so the text does not line up in columns.
+    for (let x = -reach + (row % 2 ? stepX / 2 : 0); x < reach; x += stepX) {
+      ctx.fillText(text, x, y);
+    }
+  }
+  ctx.restore();
+}
+
 function PdfPage({
   doc,
   pageNumber,
   width,
+  watermark,
 }: {
   doc: PDFDocumentProxy;
   pageNumber: number;
   width: number;
+  watermark: string;
 }) {
   const holderRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -184,7 +223,8 @@ function PdfPage({
     const task = page.render({ canvas, viewport });
     taskRef.current = task;
     await task.promise;
-  }, [doc, pageNumber, width]);
+    stampWatermark(canvas, watermark);
+  }, [doc, pageNumber, width, watermark]);
 
   useEffect(() => {
     if (!visible) return;
